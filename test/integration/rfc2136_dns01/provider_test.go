@@ -72,6 +72,58 @@ func TestRunSuiteWithTSIG(t *testing.T) {
 	fixture.RunConformance(t)
 }
 
+func TestRunSuiteWithTSIGSecretRefs(t *testing.T) {
+	ctx := logf.NewContext(t.Context(), testr.New(t), t.Name())
+	server := &testserver.BasicServer{
+		T:             t,
+		Zones:         []string{rfc2136TestZone},
+		EnableTSIG:    true,
+		TSIGZone:      rfc2136TestZone,
+		TSIGKeyName:   rfc2136TestTsigKeyName,
+		TSIGKeySecret: rfc2136TestTsigSecret,
+	}
+	if err := server.Run(ctx, "UDP"); err != nil {
+		t.Fatalf("failed to start test server: %v", err)
+	}
+	defer func() {
+		if err := server.Shutdown(); err != nil {
+			t.Errorf("failed to gracefully shut down test server: %v", err)
+		}
+	}()
+
+	// Responses from the test server are signed with HMAC-MD5.
+	var validConfig = cmacme.ACMEIssuerDNS01ProviderRFC2136{
+		Nameserver: server.ListenAddr(),
+		TSIGSecret: cmmeta.SecretKeySelector{
+			LocalObjectReference: cmmeta.LocalObjectReference{
+				Name: "testkey",
+			},
+			Key: "value",
+		},
+		TSIGKeyNameSecret: &cmmeta.SecretKeySelector{
+			Name: "tsig-meta",
+			Key:  "key-name",
+		},
+		TSIGAlgorithmSecret: &cmmeta.SecretKeySelector{
+			Name: "tsig-meta",
+			Key:  "algorithm",
+		},
+	}
+
+	fixture := dns.NewFixture(rfc2136.New(rfc2136.InitializeResetLister()),
+		dns.SetResolvedZone(rfc2136TestZone),
+		dns.SetResolvedFQDN(rfc2136TestFqdn),
+		dns.SetAllowAmbientCredentials(false),
+		dns.SetConfig(validConfig),
+		dns.SetDNSServer(server.ListenAddr()),
+		dns.SetManifestPath("testdata"),
+		// Disable recursive NS lookups as we run a single authoritative NS per test
+		dns.SetUseAuthoritative(false),
+	)
+
+	fixture.RunConformance(t)
+}
+
 func TestRunSuiteNoTSIG(t *testing.T) {
 	ctx := logf.NewContext(t.Context(), testr.New(t), t.Name())
 	server := &testserver.BasicServer{

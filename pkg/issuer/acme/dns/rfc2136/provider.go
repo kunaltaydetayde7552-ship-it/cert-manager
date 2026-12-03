@@ -170,6 +170,47 @@ func loadSecretKeySelector(l corelisters.SecretNamespaceLister, sks cmmeta.Secre
 	return nil, fmt.Errorf("data entry with key %q not found in secret", key)
 }
 
+// loadConfiguredSecretKeySelector loads sks. An empty Name is an error.
+func loadConfiguredSecretKeySelector(l corelisters.SecretNamespaceLister, sks cmmeta.SecretKeySelector) ([]byte, error) {
+	if sks.Name == "" {
+		return nil, fmt.Errorf("secret name must be specified")
+	}
+	return loadSecretKeySelector(l, sks, "")
+}
+
+// loadTSIGParameters resolves the TSIG key name, algorithm and secret.
+// tsigKeyNameSecretRef and tsigAlgorithmSecretRef override the plain fields.
+func loadTSIGParameters(l corelisters.SecretNamespaceLister, cfg *cmacme.ACMEIssuerDNS01ProviderRFC2136) (string, string, string, error) {
+	secretBytes, err := loadSecretKeySelector(l, cfg.TSIGSecret, "")
+	if err != nil {
+		return "", "", "", err
+	}
+	secret := ""
+	if len(secretBytes) > 0 {
+		secret = string(secretBytes)
+	}
+
+	keyName := cfg.TSIGKeyName
+	if cfg.TSIGKeyNameSecret != nil {
+		keyNameBytes, err := loadConfiguredSecretKeySelector(l, *cfg.TSIGKeyNameSecret)
+		if err != nil {
+			return "", "", "", err
+		}
+		keyName = string(keyNameBytes)
+	}
+
+	algorithm := cfg.TSIGAlgorithm
+	if cfg.TSIGAlgorithmSecret != nil {
+		algorithmBytes, err := loadConfiguredSecretKeySelector(l, *cfg.TSIGAlgorithmSecret)
+		if err != nil {
+			return "", "", "", err
+		}
+		algorithm = string(algorithmBytes)
+	}
+
+	return keyName, algorithm, secret, nil
+}
+
 func (s *Solver) buildDNSProvider(ch *whapi.ChallengeRequest) (*DNSProvider, error) {
 	if ch.Config == nil {
 		return nil, fmt.Errorf("no challenge solver config provided")
@@ -180,15 +221,10 @@ func (s *Solver) buildDNSProvider(ch *whapi.ChallengeRequest) (*DNSProvider, err
 		return nil, err
 	}
 
-	l := s.secretLister.Secrets(ch.ResourceNamespace)
-	secret, err := loadSecretKeySelector(l, cfg.TSIGSecret, "")
+	keyName, algorithm, key, err := loadTSIGParameters(s.secretLister.Secrets(ch.ResourceNamespace), cfg)
 	if err != nil {
 		return nil, err
 	}
-	key := ""
-	if len(secret) > 0 {
-		key = string(secret)
-	}
 
-	return NewDNSProviderCredentials(cfg.Nameserver, cfg.TSIGAlgorithm, cfg.TSIGKeyName, key, WithNetwork(string(cfg.Protocol)))
+	return NewDNSProviderCredentials(cfg.Nameserver, algorithm, keyName, key, WithNetwork(string(cfg.Protocol)))
 }

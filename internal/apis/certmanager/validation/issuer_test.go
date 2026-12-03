@@ -1746,6 +1746,103 @@ func TestValidateACMEIssuerDNS01Config(t *testing.T) {
 				field.Required(fldPath.Child("rfc2136", "tsigKeyName"), ""),
 			},
 		},
+		"rfc2136 provider with tsigKeyNameSecretRef": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver:        "127.0.0.1",
+					TSIGSecret:        validSecretKeyRef,
+					TSIGKeyNameSecret: &validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{},
+		},
+		"rfc2136 provider with tsigKeyNameSecretRef and tsigAlgorithmSecretRef": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver:          "127.0.0.1",
+					TSIGSecret:          validSecretKeyRef,
+					TSIGKeyNameSecret:   &validSecretKeyRef,
+					TSIGAlgorithmSecret: &validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{},
+		},
+		"rfc2136 provider tsigKeyName and tsigKeyNameSecretRef both set": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver:        "127.0.0.1",
+					TSIGSecret:        validSecretKeyRef,
+					TSIGKeyName:       "some-name",
+					TSIGKeyNameSecret: &validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{
+				field.Forbidden(fldPath.Child("rfc2136", "tsigKeyNameSecretRef"), "tsigKeyName and tsigKeyNameSecretRef cannot both be specified"),
+			},
+		},
+		"rfc2136 provider tsigAlgorithm and tsigAlgorithmSecretRef both set": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver:          "127.0.0.1",
+					TSIGAlgorithm:       "HMACSHA256",
+					TSIGAlgorithmSecret: &validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{
+				field.Forbidden(fldPath.Child("rfc2136", "tsigAlgorithmSecretRef"), "tsigAlgorithm and tsigAlgorithmSecretRef cannot both be specified"),
+			},
+		},
+		"rfc2136 provider tsigKeyNameSecretRef missing name": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver: "127.0.0.1",
+					TSIGSecret: validSecretKeyRef,
+					TSIGKeyNameSecret: &cmmeta.SecretKeySelector{
+						Key: "secret_name",
+					},
+				},
+			},
+			errs: []*field.Error{
+				field.Required(fldPath.Child("rfc2136", "tsigKeyNameSecretRef", "name"), "secret name is required"),
+			},
+		},
+		"rfc2136 provider tsigKeyNameSecretRef missing key": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver: "127.0.0.1",
+					TSIGSecret: validSecretKeyRef,
+					TSIGKeyNameSecret: &cmmeta.SecretKeySelector{
+						Name: "dns-rfc2136-tsig",
+					},
+				},
+			},
+			errs: []*field.Error{
+				field.Required(fldPath.Child("rfc2136", "tsigKeyNameSecretRef", "key"), "secret key is required"),
+			},
+		},
+		"rfc2136 provider tsigKeyNameSecretRef provided but no TSIGSecret": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver:        "127.0.0.1",
+					TSIGKeyNameSecret: &validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{
+				field.Required(fldPath.Child("rfc2136", "tsigSecretSecretRef", "name"), "secret name is required"),
+				field.Required(fldPath.Child("rfc2136", "tsigSecretSecretRef", "key"), "secret key is required"),
+			},
+		},
+		"rfc2136 provider TSIGSecret provided but neither TSIGKeyName nor TSIGKeyNameSecret": {
+			cfg: &cmacme.ACMEChallengeSolverDNS01{
+				RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+					Nameserver: "127.0.0.1",
+					TSIGSecret: validSecretKeyRef,
+				},
+			},
+			errs: []*field.Error{
+				field.Required(fldPath.Child("rfc2136", "tsigKeyName"), ""),
+			},
+		},
 		"multiple providers configured": {
 			cfg: &cmacme.ACMEChallengeSolverDNS01{
 				CloudDNS: &cmacme.ACMEIssuerDNS01ProviderCloudDNS{
@@ -1803,6 +1900,33 @@ func TestValidateACMEIssuerDNS01Config(t *testing.T) {
 			field.ErrorMatcher{}.ByType().ByField().ByDetailExact().Test(t, s.errs, errs)
 		})
 	}
+}
+
+func TestValidateACMEChallengeSolverDNS01RFC2136RequiredSecrets(t *testing.T) {
+	fldPath := field.NewPath("test")
+	keyNameSecret := validSecretKeyRef
+	keyNameSecret.Key = "secret_name"
+	algorithmSecret := validSecretKeyRef
+	algorithmSecret.Key = "secret_algorithm"
+	tsigSecret := validSecretKeyRef
+	tsigSecret.Key = "secret_value"
+
+	cfg := &cmacme.ACMEChallengeSolverDNS01{
+		RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+			Nameserver:          "127.0.0.1",
+			TSIGSecret:          tsigSecret,
+			TSIGKeyNameSecret:   &keyNameSecret,
+			TSIGAlgorithmSecret: &algorithmSecret,
+		},
+	}
+
+	errs, requiredSecrets := ValidateACMEChallengeSolverDNS01(cfg, fldPath)
+	assert.Empty(t, errs)
+	assert.Equal(t, []*cmmeta.SecretKeySelector{
+		&cfg.RFC2136.TSIGSecret,
+		cfg.RFC2136.TSIGKeyNameSecret,
+		cfg.RFC2136.TSIGAlgorithmSecret,
+	}, requiredSecrets)
 }
 
 func TestValidateSecretKeySelector(t *testing.T) {

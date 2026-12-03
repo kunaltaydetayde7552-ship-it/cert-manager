@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tsig-meta
+stringData:
+  key-name: "example.com."
+  algorithm: "HMACMD5"

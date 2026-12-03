@@ -133,6 +133,28 @@ func TestRequiredDNS01SolverSecrets(t *testing.T) {
 			}),
 			expectNames: []string{"rfc2136-tsig"},
 		},
+		"ACME issuer with RFC2136 TSIG secret refs returns each secret": {
+			issuer: gen.SetIssuerACMESolvers([]cmacme.ACMEChallengeSolver{
+				{DNS01: &cmacme.ACMEChallengeSolverDNS01{
+					RFC2136: &cmacme.ACMEIssuerDNS01ProviderRFC2136{
+						Nameserver: "ns.example.com:53",
+						TSIGSecret: cmmeta.SecretKeySelector{
+							LocalObjectReference: cmmeta.LocalObjectReference{Name: "rfc2136-secret"},
+							Key:                  "secret_value",
+						},
+						TSIGKeyNameSecret: &cmmeta.SecretKeySelector{
+							Name: "rfc2136-key-name",
+							Key:  "secret_name",
+						},
+						TSIGAlgorithmSecret: &cmmeta.SecretKeySelector{
+							Name: "rfc2136-algorithm",
+							Key:  "secret_algorithm",
+						},
+					},
+				}},
+			}),
+			expectNames: []string{"rfc2136-secret", "rfc2136-key-name", "rfc2136-algorithm"},
+		},
 		"ACME issuer with multiple DNS-01 solvers returns all their secrets": {
 			issuer: gen.SetIssuerACMESolvers([]cmacme.ACMEChallengeSolver{
 				{DNS01: &cmacme.ACMEChallengeSolverDNS01{

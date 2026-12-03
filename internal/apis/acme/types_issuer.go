@@ -695,18 +695,32 @@ type ACMEIssuerDNS01ProviderRFC2136 struct {
 	Nameserver string
 
 	// The name of the secret containing the TSIG value.
-	// If ``tsigKeyName`` is defined, this field is required.
+	// If ``tsigKeyName`` or ``tsigKeyNameSecretRef`` is defined, this field is required.
 	TSIGSecret cmmeta.SecretKeySelector
 
 	// The TSIG Key name configured in the DNS.
-	// If ``tsigSecretSecretRef`` is defined, this field is required.
+	// If ``tsigSecretSecretRef`` is defined, this field or ``tsigKeyNameSecretRef`` is required.
+	// Cannot be set when ``tsigKeyNameSecretRef`` is set.
 	TSIGKeyName string
 
+	// The name of the Secret (and key) containing the TSIG key name.
+	// Cannot be set when ``tsigKeyName`` is set.
+	// If set, ``tsigSecretSecretRef`` is required.
+	TSIGKeyNameSecret *cmmeta.SecretKeySelector
+
 	// The TSIG Algorithm configured in the DNS supporting RFC2136. Used only
-	// when ``tsigSecretSecretRef`` and ``tsigKeyName`` are defined.
+	// when ``tsigSecretSecretRef`` and either ``tsigKeyName`` or
+	// ``tsigKeyNameSecretRef`` are defined.
 	// Supported values are (case-insensitive): ``HMACMD5`` (default),
 	// ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512``.
+	// Cannot be set when ``tsigAlgorithmSecretRef`` is set.
 	TSIGAlgorithm string
+
+	// The name of the Secret containing the TSIG algorithm.
+	// The key in the Secret must contain one of ``HMACMD5`` (default when unset),
+	// ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512`` (case-insensitive).
+	// Cannot be set when ``tsigAlgorithm`` is set.
+	TSIGAlgorithmSecret *cmmeta.SecretKeySelector
 
 	// Protocol to use for dynamic DNS update queries. Valid values are (case-sensitive) ``TCP`` and ``UDP``; ``UDP`` (default).
 	// +optional

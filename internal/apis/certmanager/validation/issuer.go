@@ -700,12 +700,27 @@ func ValidateACMEChallengeSolverDNS01(p *cmacme.ACMEChallengeSolverDNS01, fldPat
 				requiredSecrets = append(requiredSecrets, &p.RFC2136.TSIGSecret)
 			}
 
-			if len(p.RFC2136.TSIGKeyName) > 0 {
+			if len(p.RFC2136.TSIGKeyName) > 0 && p.RFC2136.TSIGKeyNameSecret != nil {
+				el = append(el, field.Forbidden(fldPath.Child("rfc2136", "tsigKeyNameSecretRef"), "tsigKeyName and tsigKeyNameSecretRef cannot both be specified"))
+			}
+			if len(p.RFC2136.TSIGAlgorithm) > 0 && p.RFC2136.TSIGAlgorithmSecret != nil {
+				el = append(el, field.Forbidden(fldPath.Child("rfc2136", "tsigAlgorithmSecretRef"), "tsigAlgorithm and tsigAlgorithmSecretRef cannot both be specified"))
+			}
+			if p.RFC2136.TSIGKeyNameSecret != nil {
+				el = append(el, ValidateSecretKeySelector(p.RFC2136.TSIGKeyNameSecret, fldPath.Child("rfc2136", "tsigKeyNameSecretRef"))...)
+				requiredSecrets = append(requiredSecrets, p.RFC2136.TSIGKeyNameSecret)
+			}
+			if p.RFC2136.TSIGAlgorithmSecret != nil {
+				el = append(el, ValidateSecretKeySelector(p.RFC2136.TSIGAlgorithmSecret, fldPath.Child("rfc2136", "tsigAlgorithmSecretRef"))...)
+				requiredSecrets = append(requiredSecrets, p.RFC2136.TSIGAlgorithmSecret)
+			}
+
+			if len(p.RFC2136.TSIGKeyName) > 0 || p.RFC2136.TSIGKeyNameSecret != nil {
 				el = append(el, ValidateSecretKeySelector(&p.RFC2136.TSIGSecret, fldPath.Child("rfc2136", "tsigSecretSecretRef"))...)
 			}
 
 			if len(ValidateSecretKeySelector(&p.RFC2136.TSIGSecret, fldPath.Child("rfc2136", "tsigSecretSecretRef"))) == 0 {
-				if len(p.RFC2136.TSIGKeyName) == 0 {
+				if len(p.RFC2136.TSIGKeyName) == 0 && p.RFC2136.TSIGKeyNameSecret == nil {
 					el = append(el, field.Required(fldPath.Child("rfc2136", "tsigKeyName"), ""))
 				}
 			}
