@@ -35,16 +35,28 @@ type ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration struct {
 	// This field is required.
 	Nameserver *string `json:"nameserver,omitempty"`
 	// The name of the secret containing the TSIG value.
-	// If ``tsigKeyName`` is defined, this field is required.
+	// If ``tsigKeyName`` or ``tsigKeyNameSecretRef`` is defined, this field is required.
 	TSIGSecret *metav1.SecretKeySelectorApplyConfiguration `json:"tsigSecretSecretRef,omitempty"`
 	// The TSIG Key name configured in the DNS.
-	// If ``tsigSecretSecretRef`` is defined, this field is required.
+	// If ``tsigSecretSecretRef`` is defined, this field or ``tsigKeyNameSecretRef`` is required.
+	// Cannot be set when ``tsigKeyNameSecretRef`` is set.
 	TSIGKeyName *string `json:"tsigKeyName,omitempty"`
+	// The name of the Secret (and key) containing the TSIG key name.
+	// Cannot be set when ``tsigKeyName`` is set.
+	// If set, ``tsigSecretSecretRef`` is required.
+	TSIGKeyNameSecret *metav1.SecretKeySelectorApplyConfiguration `json:"tsigKeyNameSecretRef,omitempty"`
 	// The TSIG Algorithm configured in the DNS supporting RFC2136. Used only
-	// when ``tsigSecretSecretRef`` and ``tsigKeyName`` are defined.
+	// when ``tsigSecretSecretRef`` and either ``tsigKeyName`` or
+	// ``tsigKeyNameSecretRef`` are defined.
 	// Supported values are (case-insensitive): ``HMACMD5`` (default),
 	// ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512``.
+	// Cannot be set when ``tsigAlgorithmSecretRef`` is set.
 	TSIGAlgorithm *string `json:"tsigAlgorithm,omitempty"`
+	// The name of the Secret containing the TSIG algorithm.
+	// The key in the Secret must contain one of ``HMACMD5`` (default when unset),
+	// ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512`` (case-insensitive).
+	// Cannot be set when ``tsigAlgorithm`` is set.
+	TSIGAlgorithmSecret *metav1.SecretKeySelectorApplyConfiguration `json:"tsigAlgorithmSecretRef,omitempty"`
 	// Protocol to use for dynamic DNS update queries. Valid values are (case-sensitive) ``TCP`` and ``UDP``; ``UDP`` (default).
 	Protocol *acmev1.RFC2136UpdateProtocol `json:"protocol,omitempty"`
 }
@@ -79,11 +91,27 @@ func (b *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration) WithTSIGKeyName(value
 	return b
 }
 
+// WithTSIGKeyNameSecret sets the TSIGKeyNameSecret field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the TSIGKeyNameSecret field is set to the value of the last call.
+func (b *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration) WithTSIGKeyNameSecret(value *metav1.SecretKeySelectorApplyConfiguration) *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration {
+	b.TSIGKeyNameSecret = value
+	return b
+}
+
 // WithTSIGAlgorithm sets the TSIGAlgorithm field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
 // If called multiple times, the TSIGAlgorithm field is set to the value of the last call.
 func (b *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration) WithTSIGAlgorithm(value string) *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration {
 	b.TSIGAlgorithm = &value
+	return b
+}
+
+// WithTSIGAlgorithmSecret sets the TSIGAlgorithmSecret field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the TSIGAlgorithmSecret field is set to the value of the last call.
+func (b *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration) WithTSIGAlgorithmSecret(value *metav1.SecretKeySelectorApplyConfiguration) *ACMEIssuerDNS01ProviderRFC2136ApplyConfiguration {
+	b.TSIGAlgorithmSecret = value
 	return b
 }
 

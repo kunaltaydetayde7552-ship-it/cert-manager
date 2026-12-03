@@ -1731,23 +1731,35 @@ func schema_pkg_apis_acme_v1_ACMEIssuerDNS01ProviderRFC2136(ref common.Reference
 					},
 					"tsigSecretSecretRef": {
 						SchemaProps: spec.SchemaProps{
-							Description: "The name of the secret containing the TSIG value. If ``tsigKeyName`` is defined, this field is required.",
+							Description: "The name of the secret containing the TSIG value. If ``tsigKeyName`` or ``tsigKeyNameSecretRef`` is defined, this field is required.",
 							Default:     map[string]interface{}{},
 							Ref:         ref("github.com/cert-manager/cert-manager/pkg/apis/meta/v1.SecretKeySelector"),
 						},
 					},
 					"tsigKeyName": {
 						SchemaProps: spec.SchemaProps{
-							Description: "The TSIG Key name configured in the DNS. If ``tsigSecretSecretRef`` is defined, this field is required.",
+							Description: "The TSIG Key name configured in the DNS. If ``tsigSecretSecretRef`` is defined, this field or ``tsigKeyNameSecretRef`` is required. Cannot be set when ``tsigKeyNameSecretRef`` is set.",
 							Type:        []string{"string"},
 							Format:      "",
 						},
 					},
+					"tsigKeyNameSecretRef": {
+						SchemaProps: spec.SchemaProps{
+							Description: "The name of the Secret (and key) containing the TSIG key name. Cannot be set when ``tsigKeyName`` is set. If set, ``tsigSecretSecretRef`` is required.",
+							Ref:         ref("github.com/cert-manager/cert-manager/pkg/apis/meta/v1.SecretKeySelector"),
+						},
+					},
 					"tsigAlgorithm": {
 						SchemaProps: spec.SchemaProps{
-							Description: "The TSIG Algorithm configured in the DNS supporting RFC2136. Used only when ``tsigSecretSecretRef`` and ``tsigKeyName`` are defined. Supported values are (case-insensitive): ``HMACMD5`` (default), ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512``.",
+							Description: "The TSIG Algorithm configured in the DNS supporting RFC2136. Used only when ``tsigSecretSecretRef`` and either ``tsigKeyName`` or ``tsigKeyNameSecretRef`` are defined. Supported values are (case-insensitive): ``HMACMD5`` (default), ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512``. Cannot be set when ``tsigAlgorithmSecretRef`` is set.",
 							Type:        []string{"string"},
 							Format:      "",
+						},
+					},
+					"tsigAlgorithmSecretRef": {
+						SchemaProps: spec.SchemaProps{
+							Description: "The name of the Secret containing the TSIG algorithm. The key in the Secret must contain one of ``HMACMD5`` (default when unset), ``HMACSHA1``, ``HMACSHA256`` or ``HMACSHA512`` (case-insensitive). Cannot be set when ``tsigAlgorithm`` is set.",
+							Ref:         ref("github.com/cert-manager/cert-manager/pkg/apis/meta/v1.SecretKeySelector"),
 						},
 					},
 					"protocol": {
