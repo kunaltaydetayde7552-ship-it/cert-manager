@@ -22,6 +22,7 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"math/big"
+	"net"
 	"testing"
 	"time"
 
@@ -803,6 +804,28 @@ func Test_buildOrder(t *testing.T) {
 				orderTwo.Name)
 		}
 	})
+}
+
+func Test_validateUniqueSANs(t *testing.T) {
+	tests := []struct {
+		name    string
+		csr     *x509.CertificateRequest
+		wantErr bool
+	}{
+		{name: "unique DNS and IP SANs", csr: &x509.CertificateRequest{DNSNames: []string{"example.com", "www.example.com"}, IPAddresses: []net.IP{net.ParseIP("192.0.2.1"), net.ParseIP("192.0.2.2")}}},
+		{name: "duplicate DNS SAN", csr: &x509.CertificateRequest{DNSNames: []string{"example.com", "example.com"}}, wantErr: true},
+		{name: "duplicate DNS SAN case insensitive", csr: &x509.CertificateRequest{DNSNames: []string{"Example.com", "example.com"}}, wantErr: true},
+		{name: "duplicate IP SAN", csr: &x509.CertificateRequest{IPAddresses: []net.IP{net.ParseIP("192.0.2.1"), net.ParseIP("192.0.2.1")}}, wantErr: true},
+		{name: "mixed DNS and IP SANs", csr: &x509.CertificateRequest{DNSNames: []string{"example.com", "example.com"}, IPAddresses: []net.IP{net.ParseIP("192.0.2.1"), net.ParseIP("192.0.2.2")}}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateUniqueSANs(tt.csr)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateUniqueSANs() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
 }
 
 func Test_resolveReplacesCertID(t *testing.T) {

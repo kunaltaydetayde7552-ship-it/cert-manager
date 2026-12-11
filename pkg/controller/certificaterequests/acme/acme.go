@@ -21,6 +21,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
@@ -149,6 +150,13 @@ func (a *ACME) Sign(ctx context.Context, cr *cmapi.CertificateRequest, issuer cm
 		return nil, nil
 	}
 
+	if err := validateUniqueSANs(csr); err != nil {
+		message := "The CSR PEM contains duplicate DNS names or IP addresses"
+		a.reporter.Failed(cr, err, "InvalidOrder", message)
+		log.Error(err, message)
+		return nil, nil
+	}
+
 	// Resolve the ARI CertID of the certificate currently stored in the target
 	// Secret (if any). This is set as the `replaces` field on newOrder so the
 	// ACME server can correlate this renewal with the cert being replaced
@@ -257,6 +265,31 @@ func (a *ACME) Sign(ctx context.Context, cr *cmapi.CertificateRequest, issuer cm
 	return &issuerpkg.IssueResponse{
 		Certificate: order.Status.Certificate,
 	}, nil
+}
+
+// validateUniqueSANs rejects duplicate identifiers before an ACME Order is
+// created. ACME servers reject duplicate identifiers with an opaque badCSR
+// response, so fail the CertificateRequest with a useful error instead.
+func validateUniqueSANs(csr *x509.CertificateRequest) error {
+	seenDNS := make(map[string]struct{}, len(csr.DNSNames))
+	for _, name := range csr.DNSNames {
+		key := strings.ToLower(name)
+		if _, ok := seenDNS[key]; ok {
+			return fmt.Errorf("duplicate DNS name %q in CSR", name)
+		}
+		seenDNS[key] = struct{}{}
+	}
+
+	seenIP := make(map[string]struct{}, len(csr.IPAddresses))
+	for _, ip := range csr.IPAddresses {
+		key := ip.String()
+		if _, ok := seenIP[key]; ok {
+			return fmt.Errorf("duplicate IP address %q in CSR", key)
+		}
+		seenIP[key] = struct{}{}
+	}
+
+	return nil
 }
 
 // Build order. If we error here it is a terminating failure.
